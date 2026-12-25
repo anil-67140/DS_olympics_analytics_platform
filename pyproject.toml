@@ -1,27 +1,27 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "olympics-analytics-platform"
+name = "olympics-medal-prediction"
 version = "1.0.0"
-description = "Olympics data quality, statistics, SQL analytics, forecasting, medal-prediction model, API and dashboard"
-requires-python = ">=3.10"
-readme = "README.md"
+description = "Predicts the chance of an Olympic medal before the event starts"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
 
-[project.scripts]
-olympics = "olympics.cli:main"
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-olympics = ["sql/queries/*.sql"]
+olympics = ["*.sql"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 140
-target-version = "py310"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "B"]
-ignore = ["E501", "E701", "E702", "E731", "B008", "B905", "I001"]
+line-length = 100
+extend-exclude = ["notebooks"]
