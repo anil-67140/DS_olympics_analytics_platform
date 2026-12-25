@@ -1,18 +1,14 @@
 __pycache__/
-*.pyc
+*.egg-info/
+.venv/
 .pytest_cache/
 .ruff_cache/
-.venv/
-*.egg-info/
-# generated workspace (versioned with DVC / Google Drive, not git)
-workspace/
-workspace_demo/
-/data/
-kaggle.json
-.env
 .ipynb_checkpoints/
-
-
-
-olympics-ml/models/*
-!olympics-ml/models/.gitkeep
+.env
+data/
+# the dashboard model may be committed; the other models stay in Google Drive
+models/*
+!models/.gitkeep
+!models/best_model.joblib
+!models/metadata.json
+olympics-ml/models/

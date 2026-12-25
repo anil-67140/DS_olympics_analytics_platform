@@ -1,42 +1,30 @@
-import sys
-import warnings
-from pathlib import Path
-
+import numpy as np
+import pandas as pd
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT))
-warnings.filterwarnings("ignore")
-
-from olympics.config import load_config  # noqa: E402
-from olympics.data.clean import build_medal_table, clean_events  # noqa: E402
-from olympics.data.synthetic import make_synthetic_events  # noqa: E402
+from olympics.data import clean
 
 
 @pytest.fixture(scope="session")
-def cfg():
-    return load_config(overrides=["ml.profile=fast", "ml.cv_top_k=1", "ml.cv_folds=3", "forecast.holdout_editions=4",
-                                  "ml.models=[logistic_regression,decision_tree,hist_gradient_boosting]"])
+def raw() -> pd.DataFrame:
+    """Small fake dataset with the real column names, so tests need no download."""
+    rng = np.random.default_rng(0)
+    rows = []
+    for year in [1996, 2000, 2004, 2008, 2012, 2016]:
+        for event in range(8):
+            ids = rng.choice(200, 20, replace=False)
+            for place, i in enumerate(ids):
+                noc = ["USA", "GBR", "CHN", "BRA"][i % 4]
+                rows.append({
+                    "ID": i, "Name": f"Athlete {i}", "Sex": "MF"[i % 2], "Age": 20 + i % 15,
+                    "Height": 160 + i % 35, "Weight": 55 + i % 40, "NOC": noc, "Team": noc,
+                    "Games": f"{year} Summer", "Year": year, "Season": "Summer", "City": "London",
+                    "Sport": f"Sport {event % 3}", "Event": f"Event {event}",
+                    "Medal": ["Gold", "Silver", "Bronze"][place] if place < 3 else None,
+                })
+    return pd.DataFrame(rows)
 
 
 @pytest.fixture(scope="session")
-def raw():
-    return make_synthetic_events()
-
-
-@pytest.fixture(scope="session")
-def cleaned(raw, cfg):
-    events, regions = raw
-    df, log = clean_events(events, regions, cfg)
-    return df, build_medal_table(df), regions, log
-
-
-@pytest.fixture(scope="session")
-def pipeline_ws(tmp_path_factory, cfg):
-    """One full demo pipeline run shared by the integration tests."""
-    from olympics.pipeline import Pipeline
-    root = tmp_path_factory.mktemp("ws")
-    pipe = Pipeline(cfg, root, demo=True)
-    pipe.run()
-    return pipe
+def data(raw) -> pd.DataFrame:
+    return clean(raw)

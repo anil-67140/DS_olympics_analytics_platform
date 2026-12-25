@@ -1,113 +1,109 @@
-# Olympics Analytics Platform
+# 🏅 Olympic Medal Prediction
 
-An end-to-end, production-style data-science project built on 120+ years of Olympic data:
+![CI](https://github.com/anil-67140/DS_olympics_analytics_platform/actions/workflows/ci.yml/badge.svg)
 
-**data quality → statistics → SQL layer → forecasting → 14-model medal-prediction comparison → calibrated, versioned model → FastAPI + Gradio dashboard → monitoring, human feedback and retraining**, with tests, Docker, CI/CD, DVC and MLflow.
+**Question:** before an event starts, what is the probability that an athlete wins a medal in it?
 
-Everything runs three ways: in **Google Colab** (outputs saved to Drive), from the **command line**, or in **Docker**.
+Built on 120 years of Olympic results (1896-2016, 271,116 rows): EDA, leakage-safe feature
+engineering, a nine-model comparison, explainability, a dashboard and a REST API.
 
----
+![Dashboard](reports/dashboard.png)
 
-## 1 · Quick start
+## Results
 
-### Google Colab (recommended for you)
-1. Put `olympics-analytics-platform.zip` in `MyDrive/Olympics-Analytics/`.
-2. Add `KAGGLE_USERNAME` and `KAGGLE_KEY` to Colab **Secrets** and accept the dataset terms on kaggle.com.
-3. Open `notebooks/Olympics_Analytics_Colab.ipynb` in Colab → **Runtime → Run all**.
+XGBoost was chosen on the validation years and then scored on the newest Games (2014-2016).
 
-All outputs (data, tables, figures, metrics, models, logs) land in `MyDrive/Olympics-Analytics/workspace/`. If Colab disconnects, run again: finished stages and finished models are skipped.
+| Metric (test) | XGBoost | No-skill baseline |
+|---|---|---|
+| PR-AUC | **0.503** (95% interval 0.483-0.524) | 0.141 |
+| ROC-AUC | 0.832 | 0.500 |
+| Precision / recall | 0.53 / 0.47 | 0 / 0 |
+| Lift in top 10% of picks | 3.9x | about 1x |
 
-### Local
-```bash
-pip install -r requirements-dev.txt
-make test                                   # 76 tests
-make demo                                   # entire pipeline on synthetic data, ~30 s, no Kaggle
-export KAGGLE_USERNAME=... KAGGLE_KEY=...
-make run                                    # real data, resumable
-make dashboard                              # http://localhost:7860
-make api                                    # http://localhost:8000/docs
-```
-
-### Docker
-```bash
-docker compose up --build                   # api :8000, dashboard :7860, MLflow UI :5000 (mounts ./workspace)
-```
-
----
-
-## 2 · What each requirement maps to
-
-| Requirement | Where |
+| Model | Test PR-AUC |
 |---|---|
-| Data quality validation (missing, duplicates, inconsistent countries, invalid records) | `olympics/data/validate.py` → `reports/tables/data_quality_report.md`, scored 0-100, with a configurable fail-gate |
-| Data documentation | `docs/DATA_DICTIONARY.md` (columns, definitions, sources, limitations) |
-| Reproducible pipeline | `olympics/pipeline.py` + `params.yaml` + checkpointing; also `dvc.yaml` |
-| Visual storytelling | `analysis/viz.py` — every chart saved with *what it shows* / *why it matters* (`reports/figures/FIGURES.md`) |
-| SQL analytical layer | `olympics/sql/` — 8 parameterised queries (country, athlete, event, sport, host, participation) using window functions |
-| Interactive dashboard | `apps/dashboard/app.py` (Gradio): KPIs, filters, country comparison, country/sport drill-downs, athlete search, forecast, model report, SQL console |
-| Descriptive statistics | mean, median, std, IQR, skew, kurtosis, CV, by group |
-| Correlation | Spearman + Pearson (log-log) with Fisher-z CIs; participation vs medals |
-| Hypothesis testing | Welch t, Mann-Whitney (rank-biserial), Wilcoxon (host advantage), Holm/BH multiple-test correction |
-| Confidence intervals | Wilson (medal rates), t, bootstrap, cluster-bootstrap (model metrics) |
-| Chi-square | Sex × Sport and Medal × Season, with bias-corrected Cramér's V and standardised residuals |
-| ANOVA / Kruskal-Wallis | Age across sports: classic + Welch ANOVA, Kruskal-Wallis, η²/ε², Levene, Shapiro, pairwise tests |
-| Time series | Mann-Kendall + Theil-Sen trend, autocorrelation, ADF; participation and medal trends |
-| Predictive analytics / forecasting | `forecasting/medals.py` — 10 methods incl. naïve, EWMA, Theil-Sen, Poisson GLM, ridge, RF, HistGBM, ETS, ARIMA, ensemble; **rolling-origin backtest**, prediction intervals |
-| Performance optimisation | vectorised pandas, parquet, cached stages, per-model caches, indexed SQL |
-| Automated tests | `tests/` (76) — cleaning, SQL vs pandas, statistics vs known values, leakage, splits, metrics, thresholds, checkpoints, API |
-| CI/CD | `.github/workflows/ci.yml` (lint, tests, pipeline smoke run, Docker build + health check), `cd.yml` (image publish on tag), `retrain.yml` (scheduled monitoring/retraining) |
-| **ML requirements** | |
-| Leakage-safe pipeline | history features from earlier editions only; encoders/imputers inside the Pipeline; unit test that flips one edition's labels |
-| Stratified split | stratified **and grouped** by `(Games, NOC)` (`ml/split.py`); optional temporal split; overlap is asserted to be zero |
-| Threshold optimisation | F-beta, cost-based, precision@recall, Youden — all reported, chosen on data not used for fitting |
-| Precision-recall analysis | PR curves, PR-AUC as the primary metric, no-skill baseline |
-| Model & preprocessing versioning | `ml/registry.py` — one object (pipeline + calibrator + threshold), schema hash, library versions, model card, rollback pointer |
-| FastAPI inference | `apps/api/main.py` — `/predict`, `/predict/batch`, `/feedback`, `/model`, `/monitoring`, `/health` |
-| Docker, CI/CD, DVC, MLflow, Evidently | `Dockerfile`, `docker-compose.yml`, workflows, `dvc.yaml`, `tracking.py` (MLflow + JSONL fallback), `monitoring/drift.py` (PSI/KS built in; Evidently HTML when installed) |
-| Explainability | permutation importance (PR-AUC drop) + per-prediction contributions; SHAP when installed |
-| Drift detection / model monitoring | PSI, KS, chi-square, Jensen-Shannon, prediction drift, performance degradation vs tolerance |
-| Human feedback + retraining | `feedback/store.py` + `ml/retrain.py` — champion/challenger on the same test split |
-| Compare ≥ 10 models | 14 always available (+ XGBoost, LightGBM, CatBoost if installed) |
-| Full metric set | accuracy, balanced accuracy, precision, recall, specificity, NPV, F1/F2/F0.5, MCC, Cohen's κ, ROC-AUC, PR-AUC, log-loss, Brier (+ skill score), ECE/MCE, lift@10%, confusion matrix, calibration curve, slice metrics |
+| XGBoost | 0.503 |
+| Random Forest | 0.483 |
+| KNN | 0.460 |
+| Linear SVM | 0.459 |
+| Logistic Regression | 0.456 |
+| MLP neural network | 0.449 |
+| Decision Tree | 0.408 |
+| Gaussian Naive Bayes | 0.375 |
+| Baseline | 0.141 |
 
-### Models compared
-Baseline (prior) · Logistic regression · Linear SVM (calibrated) · LDA · Gaussian NB · k-NN · Decision tree · Random forest · Extra trees · Bagging · AdaBoost · Gradient boosting · HistGradientBoosting · MLP neural network · XGBoost · LightGBM · CatBoost.
+PR-AUC is the main metric because only about 15% of entries win a medal, so accuracy is misleading.
 
----
+## How it works
 
-## 3 · Choosing the dataset
+1. **Data:** downloaded from Hugging Face; duplicates and art competitions removed.
+2. **Features (27):** athlete, event and country facts, plus medal history from *earlier years only*.
+3. **Split by time:** train up to 2008, validate on 2010-2012, test on 2014-2016.
+4. **Preprocessing:** median imputation with missing flags, cross-fitted target encoding,
+   scaling, all fitted on training data only.
+5. **Leakage check:** scrambling future medals must leave past features unchanged.
+6. **Explainability:** permutation importance and SHAP values.
 
-The default is the **120 years of Olympic history** dataset (the one your original notebook uses): it is what the pipeline was tested against end-to-end. It ends at Rio 2016.
+## Folder structure
 
-For data beyond 2016 set `data.source: olympedia` in `params.yaml` (or `--set data.source=olympedia`). That adapter is **written but not verified against the real files** (Kaggle was not reachable while building this). First run:
-```bash
-python -m olympics.cli inspect-source --root workspace --set data.source=olympedia
 ```
-It prints every file and column. If a name differs from what `load_olympedia` expects it raises an error listing what exists; adjust the alias list in `olympics/data/ingest.py`. Everything downstream is source-agnostic.
+├── app/dashboard.py          # Streamlit dashboard: explore, performance, predict
+├── api/main.py               # FastAPI prediction service
+├── src/olympics/
+│   ├── data.py               # download and clean
+│   ├── features.py           # features for training and for serving
+│   ├── train.py              # retrain the winning model
+│   ├── predict.py            # load, score and explain
+│   └── queries.sql           # DuckDB analytics queries
+├── notebooks/                # Colab notebook: EDA and nine-model comparison
+├── reports/                  # results of the Colab run
+│   ├── eda/                  # charts and tables
+│   ├── metrics/              # every score and every setting tried
+│   └── plots/                # curves, confusion matrices, SHAP
+├── models/                   # dashboard model (created on first run)
+├── tests/                    # leakage, train/serve consistency, API
+├── .github/workflows/ci.yml  # lint and tests on every push
+├── Dockerfile
+├── requirements.txt
+└── pyproject.toml
+```
 
-Already have the CSVs? Skip Kaggle: `--set data.local_dir=/path/to/folder`.
+## Run it
 
----
-
-## 4 · Configuration (`params.yaml`)
-
-Single source of truth. Override from the CLI: `--set ml.profile=fast --set ml.threshold.strategy=cost --set ml.threshold.cost_fn=5`. Changing a section re-runs only the stages that depend on it.
-
-Common knobs: `ml.profile` (`fast`/`full`), `ml.models` (subset), `ml.split.mode` (`group_stratified`/`temporal`), `ml.threshold.*`, `forecast.holdout_editions`, `data.sample_frac`, `monitoring.psi_*`, `retrain.min_feedback_rows`.
-
-## 5 · Operating the model
+Needs Python 3.11 or newer.
 
 ```bash
-python -m olympics.cli status --root workspace            # which stages are done
-python -m olympics.cli run --root workspace --force compare final   # recompute selected stages
-python -m olympics.cli retrain --root workspace           # fold in human feedback (champion/challenger)
-python -m olympics.cli sql country_trend --root workspace --param country=India --param season=Summer
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+pip install -e .
+
+python -m olympics.train           # downloads the data and trains XGBoost
+streamlit run app/dashboard.py     # http://localhost:8501
+uvicorn api.main:app               # http://localhost:8000/docs
+pytest && ruff check .
 ```
-Rollback: write the older version name into `workspace/models/latest.json` (or call `registry.promote`). Then `POST /admin/reload`.
 
-## 6 · Honest limitations
+With Docker:
 
-- Predictions describe *historical patterns*; they are not suitable for decisions about individual athletes (see the generated model card).
-- Team entries share an outcome, so entries are not independent; splits and bootstrap intervals are grouped to account for that.
-- Country identity changes (USSR/Russia, Germany) — see `docs/DATA_DICTIONARY.md`.
-- The FastAPI service and Gradio dashboard are covered by an API test and by tested data logic, but the Gradio UI itself needs a visual check on first launch.
+```bash
+docker build -t olympics .
+docker run -p 8501:8501 olympics
+```
+
+To repeat the full comparison, open the notebook in Google Colab with a T4 GPU and choose
+**Run all**. It saves everything to Google Drive.
+
+## Tech stack
+
+Python, pandas, scikit-learn, XGBoost, SHAP, DuckDB (SQL), Streamlit, Plotly, FastAPI,
+Pydantic, pytest, Ruff, Docker, GitHub Actions.
+
+## Limitations
+
+- The data ends in 2016 and has no current form, injury or qualification information.
+- Entry counts are taken from the recorded results and assumed to match the start list.
+- The validation years are used for early stopping, the threshold and model choice, so
+  validation scores are slightly optimistic. Test years are not used for any of these.
+- Tree models overfit: XGBoost scores 0.67 PR-AUC on train and 0.51 on validation.
+- Performance varies by sport, from about 0.17 PR-AUC (Snowboarding) to 0.79 (Ice Hockey).
