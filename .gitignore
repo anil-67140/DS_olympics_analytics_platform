@@ -11,3 +11,8 @@ workspace_demo/
 kaggle.json
 .env
 .ipynb_checkpoints/
+
+
+
+olympics-ml/models/*
+!olympics-ml/models/.gitkeep

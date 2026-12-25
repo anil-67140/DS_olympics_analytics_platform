@@ -1,0 +1,4 @@
+feature,medal_mean,no_medal_mean,cohens_d
+Age,25.859,25.218,0.11
+Height,177.554,174.956,0.244
+Weight,73.77,70.175,0.246

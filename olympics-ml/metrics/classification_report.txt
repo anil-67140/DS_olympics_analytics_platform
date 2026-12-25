@@ -1,0 +1,8 @@
+              precision    recall  f1-score   support
+
+    No medal       0.92      0.90      0.91     15959
+       Medal       0.47      0.53      0.50      2620
+
+    accuracy                           0.85     18579
+   macro avg       0.69      0.72      0.70     18579
+weighted avg       0.86      0.85      0.85     18579
