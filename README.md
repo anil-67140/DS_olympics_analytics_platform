@@ -9,6 +9,17 @@ engineering, a nine-model comparison, explainability, a dashboard and a REST API
 
 ![Dashboard](reports/dashboard.png)
 
+## Documentation
+
+| Page | What it covers |
+|---|---|
+| [Architecture](docs/architecture.md) | Components and how they connect |
+| [Data pipeline](docs/data-pipeline.md) | Download, cleaning and features |
+| [Time split and leakage](docs/time-split-and-leakage.md) | How future information is kept out |
+| [Training pipeline](docs/training-pipeline.md) | Model comparison and selection |
+| [Prediction flow](docs/prediction-flow.md) | What happens in a prediction request |
+| [Model results](docs/model-results.md) | Curves, confusion matrices and explanations |
+
 ## Results
 
 XGBoost was chosen on the validation years and then scored on the newest Games (2014-2016).
@@ -17,7 +28,7 @@ XGBoost was chosen on the validation years and then scored on the newest Games (
 |---|---|---|
 | PR-AUC | **0.503** (95% interval 0.483-0.524) | 0.141 |
 | ROC-AUC | 0.832 | 0.500 |
-| Precision / recall | 0.53 / 0.47 | 0 / 0 |
+| Precision / recall | 0.47 / 0.53 | 0 / 0 |
 | Lift in top 10% of picks | 3.9x | about 1x |
 
 | Model | Test PR-AUC |
@@ -60,7 +71,8 @@ PR-AUC is the main metric because only about 15% of entries win a medal, so accu
 │   ├── eda/                  # charts and tables
 │   ├── metrics/              # every score and every setting tried
 │   └── plots/                # curves, confusion matrices, SHAP
-├── models/                   # dashboard model (created on first run)
+├── docs/                     # diagrams and results
+├── models/                   # saved XGBoost model used by the dashboard and API
 ├── tests/                    # leakage, train/serve consistency, API
 ├── .github/workflows/ci.yml  # lint and tests on every push
 ├── Dockerfile
@@ -78,13 +90,21 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 pip install -e .
 
-python -m olympics.train           # downloads the data and trains XGBoost
+python -m olympics.train           # optional: retrain the saved model
 streamlit run app/dashboard.py     # http://localhost:8501
 uvicorn api.main:app               # http://localhost:8000/docs
 pytest && ruff check .
 ```
 
-With Docker:
+The data is downloaded from Hugging Face on first run.
+
+Example API request:
+
+```bash
+curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d '{"NOC":"USA","Sport":"Swimming","Event":"Swimming Men\u0027s 100 metres Freestyle","Sex":"M","Season":"Summer","Year":2016,"Age":24,"Height":190,"Weight":85,"event_entrants":59,"event_nations":47,"teammates_in_event":2,"noc_games_entries":800}'
+```
+
+With Docker (starts the dashboard):
 
 ```bash
 docker build -t olympics .
